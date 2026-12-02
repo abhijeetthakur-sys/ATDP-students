@@ -9,7 +9,7 @@
    imported into data.atdp.students later.
    ===================================================================== */
 (function () {
-  var ENDPOINT = '';            // paste the Apps Script Web app URL here (see tools/atdp-form-backend.gs)
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxrxICjGhFcQBiL-k3H75_y7As7jWISuXEIekKQ4d603zstPfRQWW9Pgd0bHWImrrUX/exec';            // paste the Apps Script Web app URL here (see tools/atdp-form-backend.gs)
   var STORE = 'atdp-join-v1';   // answers are kept on this device until sent
   var CHUNK = 4 * 1024 * 1024;  // video upload piece size (a multiple of 256 KB)
   var MAX_VIDEO = 700 * 1024 * 1024;
@@ -401,6 +401,20 @@
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) throw new Error(j.error || 'The server said no.'); return j; });
   }
+  /* one PUT straight to Drive's upload link, with progress. Resolves with the new file's id. */
+  function direct(url, f, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('PUT', url);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };
+      x.onload = function () {
+        if (x.status === 200 || x.status === 201) { try { resolve(JSON.parse(x.responseText).id); } catch (e) { resolve(null); } }
+        else reject(new Error('Direct upload failed (' + x.status + ')'));
+      };
+      x.onerror = function () { reject(new Error('Direct upload blocked')); };
+      x.send(f);
+    });
+  }
   function retry(fn, n) { return fn().catch(function (e) { if (n > 1) return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return retry(fn, n - 1); }); throw e; }); }
   function b64(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(blob); }); }
 
@@ -423,23 +437,32 @@
         folder = r.folder;
         return jobs.reduce(function (chain, j) {
           return chain.then(function () {
-            var f = files[j[0]];
-            sending('Uploading your ' + j[1].toLowerCase() + '. Please keep this page open.', doneBytes / Math.max(total, 1));
-            return post({ action: 'vstart', folder: folder, name: j[1] + ', ' + f.name, size: f.size, mime: f.type || 'video/mp4' }).then(function (s) {
-              var start = 0, id = null;
-              function next() {
-                if (start >= f.size) { vids.push({ label: j[1], id: id, name: f.name }); return; }
-                var piece = f.slice(start, Math.min(f.size, start + CHUNK));
-                return b64(piece).then(function (data) {
-                  return retry(function () { return post({ action: 'vchunk', url: s.url, start: start, total: f.size, data: data }); }, 3);
-                }).then(function (res) {
-                  start += piece.size; doneBytes += piece.size; if (res.done) id = res.id;
-                  sending('Uploading your ' + j[1].toLowerCase() + '. Please keep this page open.', doneBytes / Math.max(total, 1));
+            var f = files[j[0]], base = doneBytes, msg = 'Uploading your ' + j[1].toLowerCase() + '. Please keep this page open.';
+            var meta = { action: 'vstart', folder: folder, name: j[1] + ', ' + f.name, size: f.size, mime: f.type || 'video/mp4' };
+            sending(msg, base / Math.max(total, 1));
+            // Fast way: the browser sends the video straight to Google Drive.
+            // If that's blocked, fall back to sending it in pieces through the script (slower, but always works).
+            return post(Object.assign({ origin: location.origin }, meta))
+              .then(function (s) { return direct(s.url, f, function (sent) { sending(msg, (base + sent) / Math.max(total, 1)); }); })
+              .catch(function () {
+                doneBytes = base;
+                return post(meta).then(function (s) {
+                  var start = 0, id = null;
+                  function next() {
+                    if (start >= f.size) return id;
+                    var piece = f.slice(start, Math.min(f.size, start + CHUNK));
+                    return b64(piece).then(function (data) {
+                      return retry(function () { return post({ action: 'vchunk', url: s.url, start: start, total: f.size, data: data }); }, 3);
+                    }).then(function (res) {
+                      start += piece.size; if (res.done) id = res.id;
+                      sending(msg, (base + start) / Math.max(total, 1));
+                      return next();
+                    });
+                  }
                   return next();
                 });
-              }
-              return next();
-            });
+              })
+              .then(function (id) { doneBytes = base + f.size; vids.push({ label: j[1], id: id, name: f.name }); });
           });
         }, Promise.resolve());
       })
