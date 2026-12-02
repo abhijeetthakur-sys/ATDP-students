@@ -123,7 +123,47 @@
   /* ---------- state ---------- */
   var A = {}, files = { photos: [], introVideo: null, performVideo: null }, step = -1, seen = 0;
   try { var saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved) { A = saved.A || {}; seen = saved.seen || 0; } } catch (e) {}
-  function save() { try { localStorage.setItem(STORE, JSON.stringify({ A: A, seen: seen })); } catch (e) {} }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify({ A: A, seen: seen })); markSaved(); } catch (e) {} }
+
+  /* "Saved" note, so people can see their work is safe */
+  var savedTimer;
+  function markSaved() {
+    var n = document.getElementById('saved'); if (!n) return;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () {
+      n.textContent = 'Saved at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Safe to close and come back later.';
+      n.classList.remove('pulse'); void n.offsetWidth; n.classList.add('pulse');
+    }, 400);
+  }
+
+  /* photos and videos are kept too, in the browser's own storage (IndexedDB holds big files) */
+  var db = null;
+  function idb() {
+    if (db) return db;
+    db = new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error('no IndexedDB'));
+      var r = indexedDB.open('atdp-join', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('files'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return db;
+  }
+  function saveFiles() {
+    return idb().then(function (d) { return new Promise(function (res) {
+      var tx = d.transaction('files', 'readwrite');
+      tx.objectStore('files').put({ photos: files.photos, introVideo: files.introVideo, performVideo: files.performVideo }, 'state');
+      tx.oncomplete = function () { markSaved(); res(); }; tx.onerror = tx.onabort = function () { res(); };   // full storage: answers are still saved
+    }); }).catch(function () {});
+  }
+  function loadFiles() {
+    return idb().then(function (d) { return new Promise(function (res) {
+      var g = d.transaction('files').objectStore('files').get('state');
+      g.onsuccess = function () { var v = g.result; if (v) { files.photos = v.photos || []; files.introVideo = v.introVideo || null; files.performVideo = v.performVideo || null; } res(); };
+      g.onerror = function () { res(); };
+    }); }).catch(function () {});
+  }
+  function clearFiles() { return idb().then(function (d) { d.transaction('files', 'readwrite').objectStore('files').delete('state'); }).catch(function () {}); }
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
@@ -197,7 +237,7 @@
     p.qs.forEach(function (q) {
       var id = 'q-' + q.id;
       html += '<div class="q" data-q="' + q.id + '"' + (visible(q) ? '' : ' hidden') + '>' +
-        (q.t === 'check' ? '' : '<label class="ql" id="' + id + '-l" for="' + id + '">' + esc(q.q) + (required(q) ? '' : ' <em>Optional</em>') + '</label>') +
+        (q.t === 'check' ? '' : '<label class="ql" id="' + id + '-l" for="' + id + '">' + esc(q.q) + (required(q) || q.validate ? '' : ' <em>Optional</em>') + '</label>') +
         (q.hint ? '<p class="hint" id="' + id + '-h">' + esc(q.hint) + '</p>' : '') +
         control(q) + '<p class="err" role="alert"></p></div>';
     });
@@ -219,7 +259,7 @@
     p.qs.forEach(function (q) {
       var el = $('[data-q="' + q.id + '"]', stage); if (!el) return;
       el.hidden = !visible(q);
-      var l = $('.ql', el); if (l) l.innerHTML = esc(q.q) + (required(q) ? '' : ' <em>Optional</em>');
+      var l = $('.ql', el); if (l) l.innerHTML = esc(q.q) + (required(q) || q.validate ? '' : ' <em>Optional</em>');
     });
   }
 
@@ -304,7 +344,7 @@
         var s = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        files.photos.push({ name: f.name.replace(/\.[^.]+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', 0.88) });
+        files.photos.push({ name: f.name.replace(/\.[^.]+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', 0.88) }); saveFiles();
         URL.revokeObjectURL(url); drawThumbs(); clearErr(el);
       };
       img.onerror = function () { showErr(el, f.name + ' couldn’t be opened here. Try a JPG or PNG copy.'); };
@@ -314,26 +354,26 @@
   function drawThumbs() {
     var t = $('#thumbs'); if (!t) return;
     t.innerHTML = files.photos.map(function (p, i) { return '<figure><img src="' + p.data + '" alt="Photo ' + (i + 1) + '"><button type="button" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></figure>'; }).join('');
-    $$('button', t).forEach(function (b) { b.onclick = function () { files.photos.splice(+b.getAttribute('data-i'), 1); drawThumbs(); }; });
+    $$('button', t).forEach(function (b) { b.onclick = function () { files.photos.splice(+b.getAttribute('data-i'), 1); drawThumbs(); saveFiles(); }; });
   }
   function mb(n) { return n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
   function setVideo(q, f, el) {
     if (!f) return;
     if (!/^video\//.test(f.type) && !/\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name)) return showErr(el, 'That file isn’t a video.');
     if (f.size > MAX_VIDEO) return showErr(el, 'This video is ' + mb(f.size) + ', over the 700 MB limit. Paste a Google Drive link in the last box instead.');
-    files[q.id] = f; A[q.id + 'Name'] = f.name; save(); clearErr(el); drawVideo(q);
+    files[q.id] = f; A[q.id + 'Name'] = f.name; save(); saveFiles(); clearErr(el); drawVideo(q);
     $('.drop b', el).textContent = 'Choose a different video';
   }
   function drawVideo(q) {
     var box = $('[data-v="' + q.id + '"]'); if (!box) return;
     var f = files[q.id];
     if (!f) {
-      box.innerHTML = A[q.id + 'Name'] ? '<p class="hint">You chose “' + esc(A[q.id + 'Name']) + '” earlier. Videos aren’t kept after the page closes, so please add it again.</p>' : '';
+      box.innerHTML = A[q.id + 'Name'] ? '<p class="hint">You chose “' + esc(A[q.id + 'Name']) + '” earlier. This device couldn’t keep the video, so please add it again.</p>' : '';
       return;
     }
     var url = URL.createObjectURL(f);
     box.innerHTML = '<video src="' + url + '" muted playsinline preload="metadata"></video><div><b>' + esc(f.name) + '</b><span>' + mb(f.size) + '</span><button type="button">Remove</button></div>';
-    $('button', box).onclick = function () { files[q.id] = null; delete A[q.id + 'Name']; save(); URL.revokeObjectURL(url); drawVideo(q); };
+    $('button', box).onclick = function () { files[q.id] = null; delete A[q.id + 'Name']; save(); saveFiles(); URL.revokeObjectURL(url); drawVideo(q); };
   }
 
   /* ---------- welcome, review, sending ---------- */
@@ -350,7 +390,7 @@
       (ENDPOINT ? '' : '<p class="warn">Preview: this form isn’t connected to Artium’s records yet, so it can’t be sent.</p>') +
       '</section>');
     $('#start').onclick = function () { go(resume ? Math.min(seen, PAGES.length) : 0); };
-    var fr = $('#fresh'); if (fr) fr.onclick = function () { A = {}; seen = 0; files = { photos: [], introVideo: null, performVideo: null }; save(); intro(); };
+    var fr = $('#fresh'); if (fr) fr.onclick = function () { A = {}; seen = 0; files = { photos: [], introVideo: null, performVideo: null }; save(); clearFiles(); intro(); };
   }
 
   function shown(q) {
@@ -472,7 +512,7 @@
       })
       .then(function () {
         var first = (A.callName || A.name || '').split(' ')[0];
-        try { localStorage.removeItem(STORE); } catch (e) {}
+        try { localStorage.removeItem(STORE); } catch (e) {} clearFiles();
         $('#sending').hidden = true;
         step = PAGES.length + 1; seen = 0; drawRail(); document.body.classList.add('sent');
         swap('<section class="welcome thanks"><img class="logo" src="atdp-logo.png" alt="Artium Talent Programme" width="900" height="670">' +
@@ -488,5 +528,6 @@
       });
   }
 
-  render();
+  // bring back saved photos and videos first (never wait more than a second)
+  Promise.race([loadFiles(), new Promise(function (r) { setTimeout(r, 1000); })]).then(render);
 })();

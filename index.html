@@ -48,6 +48,8 @@ body.started .rail{opacity:1;transform:none}
 .rail li.on button{color:var(--ivory)}
 .rail li.on .n{background:var(--saffron);border-color:var(--saffron);color:var(--velvet)}
 .rail .foot{margin-top:auto;font-size:12.5px;line-height:1.5;color:var(--ivory-3)}
+.rail .foot.pulse{animation:savedpulse 1.6s ease}
+@keyframes savedpulse{0%{color:var(--saffron)}100%{color:var(--ivory-3)}}
 body.sent .rail ol{opacity:.4;pointer-events:none}
 
 /* main stage */
@@ -191,7 +193,7 @@ textarea.in{resize:vertical;min-height:84px;line-height:1.5}
   <aside class="rail" aria-label="Steps">
     <img class="mini" src="atdp-logo.png" alt="Artium Talent Programme" width="900" height="670">
     <ol id="rail-steps"></ol>
-    <p class="foot">Your answers save on this device as you go.</p>
+    <p class="foot" id="saved" aria-live="polite">Saves on this device as you go, photos and videos too.</p>
   </aside>
   <main>
     <div id="stage" aria-live="polite"></div>
