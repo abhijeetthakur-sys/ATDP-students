@@ -45,7 +45,7 @@
       { id: 'name', t: 'text', q: 'Student’s full name', req: true, ac: 'name' },
       { id: 'callName', t: 'text', q: 'What should we call you?', hint: 'A short name or nickname is fine.' },
       { id: 'dob', t: 'date', q: 'Date of birth', req: true, hint: 'We never show this. It tells us whether we need a parent’s details and permission.' },
-      { id: 'gender', t: 'one', q: 'Gender', req: true, opts: ['Female', 'Male', 'Non-binary', 'Prefer not to say'] },
+      { id: 'gender', t: 'one', q: 'Gender', req: true, opts: ['Female', 'Male', 'Non-binary', 'Prefer not to say'], other: true },
       { id: 'city', t: 'text', q: 'City', req: true, ac: 'address-level2' },
       { id: 'state', t: 'text', q: 'State, and country if not India', ac: 'address-level1' },
       { id: 'school', t: 'text', q: 'School or college, and class or year', hint: 'For example “Kendriya Vidyalaya, Class 9”, or “Working, not studying”.' },
@@ -62,7 +62,7 @@
       { id: 'bestTime', t: 'one', q: 'Best time to reach you', opts: ['Mornings', 'Afternoons', 'Evenings', 'Any time'] }
     ] },
     { id: 'music', title: 'Your music', lede: 'What you sing or play, and how you got here.', qs: [
-      { id: 'streams', t: 'many', q: 'What do you learn at Artium?', req: true, opts: STREAMS },
+      { id: 'streams', t: 'many', q: 'What do you learn at Artium?', req: true, opts: STREAMS, other: true },
       { id: 'teachers', t: 'text', q: 'Your Artium teacher’s name', req: true, hint: 'If you learn more than one course, write each one: “Hindustani: Priya, Guitar: Arjun”.' },
       { id: 'joined', t: 'month', q: 'When did you start at Artium?', req: true },
       { id: 'yearsMusic', t: 'one', q: 'How long have you been learning music in total?', req: true, opts: ['Under a year', '1 to 3 years', '3 to 5 years', '5 to 10 years', 'Over 10 years'] },
@@ -74,7 +74,7 @@
       { id: 'currentSongs', t: 'text', q: 'Songs you’re working on right now' },
       { id: 'writes', t: 'one', q: 'Do you write or compose your own songs?', req: true, opts: ['Yes, I’ve finished some', 'I’ve started trying', 'Not yet, but I’d like to', 'Not for me'] },
       { id: 'writesMore', t: 'long', q: 'Tell us about your songs', hint: 'Titles, language, what they’re about. Links if any.', show: function () { return has('writes', 'Yes, I’ve finished some') || has('writes', 'I’ve started trying'); } },
-      { id: 'recording', t: 'one', q: 'What do you record with at home?', req: true, opts: ['Just my phone', 'A USB or studio mic', 'A full setup: mic, audio interface and software', 'Nothing yet'] }
+      { id: 'recording', t: 'one', q: 'What do you record with at home?', req: true, opts: ['Just my phone', 'A USB or studio mic', 'A full setup: mic, audio interface and software', 'Nothing yet'], other: true }
     ] },
     { id: 'stage', title: 'On stage', lede: 'Where you’ve performed, and how it feels.', qs: [
       { id: 'performances', t: 'long', q: 'Where have you performed so far?', hint: 'School events, competitions, concerts, shows, online. Small ones count too.' },
@@ -90,9 +90,9 @@
       { id: 'source', t: 'one', q: 'How did you get into ATDP?', req: true, opts: ['An Artium expert tagged me', 'A showcase performance', 'Swarn Nidhi', 'Artium Superstars', 'I’m not sure'], other: true },
       { id: 'atdpSince', t: 'one', q: 'How long have you been in ATDP?', req: true, opts: [NEW_JOINER, 'A few months', 'A year or more'] },
       { id: 'wantFromAtdp', t: 'long', q: 'What do you most want from ATDP?', req: true },
-      { id: 'future', t: 'many', q: 'In three years, what would you like music to be in your life?', req: true, opts: ['Performing professionally', 'Playback singing', 'Composing or songwriting', 'Teaching music', 'Making music content online', 'A passion alongside other work', 'Not sure yet'] },
-      { id: 'improve', t: 'many', q: 'What do you most want to get better at?', req: true, hint: 'Pick up to four.', max: 4, opts: ['Pitch', 'Breath control', 'Range', 'Expression', 'Stage presence', 'Music theory', 'Songwriting', 'Recording', 'Social media', 'Confidence'] },
-      { id: 'interested', t: 'many', q: 'Which of these would you like to be part of?', opts: ['Performing at unMute', 'Releasing an Artium Original', 'Being featured on Artium’s social pages', 'Collaborating with other ATDP students'] },
+      { id: 'future', t: 'many', q: 'In three years, what would you like music to be in your life?', req: true, opts: ['Performing professionally', 'Playback singing', 'Composing or songwriting', 'Teaching music', 'Making music content online', 'A passion alongside other work', 'Not sure yet'], other: true },
+      { id: 'improve', t: 'many', q: 'What do you most want to get better at?', req: true, hint: 'Pick up to four.', max: 4, opts: ['Pitch', 'Breath control', 'Range', 'Expression', 'Stage presence', 'Music theory', 'Songwriting', 'Recording', 'Social media', 'Confidence'], other: true },
+      { id: 'interested', t: 'many', q: 'Which of these would you like to be part of?', opts: ['Performing at unMute', 'Releasing an Artium Original', 'Being featured on Artium’s social pages', 'Collaborating with other ATDP students'], other: true },
       { id: 'dreamSong', t: 'text', q: 'One song you dream of singing or playing on a big stage' }
     ] },
     { id: 'practical', title: 'Practical', lede: 'So we can plan sessions that work for you.', qs: [
@@ -299,10 +299,10 @@
       } else if (q.t === 'one' || q.t === 'many') {
         var other = $('[data-other]', el);
         var collect = function () {
-          var picked = $$('input[name="' + id + '"]:checked', el).map(function (i) { return i.value; });
+          var picked = $$('input[name="' + id + '"]:checked', el).map(function (i) { return i.value; }), ticked = picked.length;   // a ticked Other counts toward the limit before anything is typed
           var o = picked.indexOf('__other');
           if (other) { other.hidden = o < 0; if (o >= 0) { picked.splice(o, 1); if (other.value.trim()) picked.push(other.value.trim()); } }
-          if (q.max && picked.length > q.max) return false;
+          if (q.max && ticked > q.max) return false;
           A[q.id] = q.t === 'one' ? (picked[0] || '') : picked;
           if (q.id === 'publicItems' && picked.indexOf('None of these') >= 0 && picked.length > 1) {
             // "None" and anything else can't both be true: keep the latest choice
