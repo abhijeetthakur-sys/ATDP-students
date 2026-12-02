@@ -1,5 +1,5 @@
 /* =====================================================================
-   ATDP student profile: the form every student fills in when they join.
+   ATDP student profile: the form every student fills in, new or existing.
    Answers go to Artium's Google account (Sheet + one Drive folder per
    student) through tools/atdp-form-backend.gs. Setup steps are in that file.
 
@@ -25,6 +25,10 @@
   }
   function isMinor() { var a = ageOf(A.dob); return a !== null && a < 18; }
   function has(id, v) { return [].concat(A[id] || []).indexOf(v) >= 0; }
+  var NEW_JOINER = 'Just joined: no sessions yet, or only a few';
+  function isNew() { return has('atdpSince', NEW_JOINER); }
+  function txt(x) { return typeof x === 'function' ? x() : x; }   // hints can change with earlier answers
+  var FULL_SENTENCES = 'Begin each answer as a full sentence, so every part can stand on its own in Artium’s videos and posts. Record a few takes and send the one you like best.';
 
   var STREAMS = [
     ['PFM Hindi', 'Popular film music: Hindi'], ['PFM Tamil', 'Popular film music: Tamil'], ['PFM Malayalam', 'Popular film music: Malayalam'],
@@ -84,6 +88,7 @@
     ] },
     { id: 'goals', title: 'Goals', lede: 'What you want from ATDP, and from music.', qs: [
       { id: 'source', t: 'one', q: 'How did you get into ATDP?', req: true, opts: ['An Artium expert tagged me', 'A showcase performance', 'Swarn Nidhi', 'Artium Superstars', 'I’m not sure'], other: true },
+      { id: 'atdpSince', t: 'one', q: 'How long have you been in ATDP?', req: true, opts: [NEW_JOINER, 'A few months', 'A year or more'] },
       { id: 'wantFromAtdp', t: 'long', q: 'What do you most want from ATDP?', req: true },
       { id: 'future', t: 'many', q: 'In three years, what would you like music to be in your life?', req: true, opts: ['Performing professionally', 'Playback singing', 'Composing or songwriting', 'Teaching music', 'Making music content online', 'A passion alongside other work', 'Not sure yet'] },
       { id: 'improve', t: 'many', q: 'What do you most want to get better at?', req: true, hint: 'Pick up to four.', max: 4, opts: ['Pitch', 'Breath control', 'Range', 'Expression', 'Stage presence', 'Music theory', 'Songwriting', 'Recording', 'Social media', 'Confidence'] },
@@ -104,24 +109,46 @@
       { id: 'picked', t: 'long', q: 'How did it feel to be picked for ATDP?' },
       { id: 'feel', t: 'text', q: 'What do you want people to feel when they hear you?' }
     ] },
-    { id: 'media', title: 'Photos and videos', lede: 'So your mentors can see and hear you before the first session.', qs: [
-      { id: 'photos', t: 'photos', q: 'Photos of you', req: true, hint: 'One to five. A clear photo of your face, and if you have one, a photo of you singing or playing. Landscape is best. No filters or stickers.' },
-      { id: 'introVideo', t: 'video', q: 'Introduce yourself on camera', hint: 'Thirty to sixty seconds. Say your name, your city, what you sing, and what you want from ATDP. Hold the phone sideways at eye level, face a window, and find a quiet room. One take is fine.',
+    { id: 'media', title: 'Photos and videos', lede: 'This is how Artium introduces ATDP students on its website and social pages. Send the ones that show you at your best.', qs: [
+      { id: 'photos', t: 'photos', q: 'Photos of you', req: true, hint: 'One to five. These are the photos that appear with your name on Artium’s website. A clear, well-lit photo of your face, and if you have one, a photo of you singing or playing. Landscape is best. No filters or stickers.' },
+      { id: 'filming', t: 'note', q: 'Filming your videos', hint: 'Keep it simple. A phone is all you need, and it should look like you, not like an ad.\n' +
+          '•  Background: a plain wall, a bookshelf, a plant or your instrument. Real and uncluttered: no busy rooms, posters, unmade beds or people walking past.\n' +
+          '•  Light: face a window in daylight. Don’t sit with a bright window behind you. No filters or beauty modes.\n' +
+          '•  Sound: a quiet room. Fans, AC, TV and music off, and windows closed if there’s traffic outside.\n' +
+          '•  Framing: phone sideways, at eye level, propped on something steady. Chest up, about an arm’s length away, looking into the lens.\n' +
+          '•  You: wear what you normally would; plain colours film better than busy prints.' },
+      { id: 'introVideo', t: 'video', q: 'Introduce yourself on camera', hint: 'Thirty to sixty seconds. Your name, your city, and what you sing or play. This is the clip that introduces you on Artium’s website.',
         validate: function () { return files.introVideo || (A.videoLinks || '').trim() ? '' : 'Add your intro video, or paste a link to it below.'; } },
-      { id: 'performVideo', t: 'video', q: 'A recent performance you’re proud of', hint: 'Optional. One to three minutes, filmed sideways, with no music or effects added.' },
-      { id: 'videoLinks', t: 'long', q: 'Video too big to upload? Paste links here', hint: 'Google Drive (set to “anyone with the link”) or YouTube (unlisted is fine).' }
+      { id: 'testimonialVideo', t: 'video', q: 'ATDP in your words', hint: function () {
+          return isNew()
+            ? 'One to two minutes. You’re just starting out in ATDP, so talk about where you’re beginning from:\n' +
+              '•  How did you find out you’d been picked for ATDP, and how did it feel?\n' +
+              '•  Where are you as a musician today: what comes easily, and what you’re working on?\n' +
+              '•  What do you want ATDP to help you become?\n' +
+              '•  A year from now, what would you like to be able to say about yourself?\n' +
+              FULL_SENTENCES + ' The ATDP team will ask for a second video once you’ve been in the programme a while.'
+            : 'One to two minutes. Talk to the camera the way you would to a friend, and answer these:\n' +
+              '•  What made you want to be part of ATDP?\n' +
+              '•  How has it helped you so far: your voice or playing, your confidence, the way you think about music?\n' +
+              '•  What is ATDP doing to make you a better artist? A mentor, a session or a moment that stayed with you.\n' +
+              '•  What would you tell another musician about ATDP?\n' +
+              FULL_SENTENCES + ' For example: “ATDP has helped me…”, not “It helped…”.';
+        },
+        validate: function () { return files.testimonialVideo || (A.videoLinks || '').trim() ? '' : 'Add your ATDP video, or paste a link to it below.'; } },
+      { id: 'performVideo', t: 'video', q: 'A recent performance you’re proud of', hint: 'One to three minutes, filmed sideways, with no music or effects added. Strong performances are featured on Artium’s website and social pages.' },
+      { id: 'videoLinks', t: 'long', q: 'Video too big to upload? Paste links here', hint: 'Google Drive (set to “anyone with the link”) or YouTube (unlisted is fine). Say which video each link is.' }
     ] },
-    { id: 'permission', title: 'Permission', lede: 'Nothing is shown publicly unless it’s ticked here.', qs: [
+    { id: 'permission', title: 'Permission', lede: 'Choose what Artium can feature. Anything you leave unticked stays in the student records.', qs: [
       { id: 'consentBy', t: 'one', q: 'Who is giving permission?', req: true, opts: ['I’m the student, and I’m 18 or older', 'I’m the student’s parent or guardian'],
         validate: function () { return isMinor() && has('consentBy', 'I’m the student, and I’m 18 or older') ? 'The student is under 18, so a parent or guardian needs to complete this step.' : ''; } },
       { id: 'consentName', t: 'text', q: 'Your full name', req: true, hint: 'This counts as your signature.' },
-      { id: 'publicItems', t: 'many', q: 'What may Artium show publicly, on its websites and social pages?', req: true, opts: ['Name', 'City', 'Photos', 'Intro video', 'Performance video', 'Answers from “Your story”', 'None of these'] },
+      { id: 'publicItems', t: 'many', q: 'What can Artium feature on its website and social pages?', req: true, hint: 'Videos may be trimmed or captioned for the web.', opts: ['Name', 'City', 'Photos', 'Intro video', 'ATDP video', 'Performance video','Answers from “Your story”', 'None of these'] },
       { id: 'agree', t: 'check', q: 'I confirm these answers are correct. Artium may keep them in its student records, seen only by the Artium team, and may show publicly only the items ticked above. We can ask for anything to be changed or removed at any time.', req: true }
     ] }
   ];
 
   /* ---------- state ---------- */
-  var A = {}, files = { photos: [], introVideo: null, performVideo: null }, step = -1, seen = 0;
+  var A = {}, files = { photos: [], introVideo: null, testimonialVideo: null, performVideo: null }, step = -1, seen = 0;
   try { var saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved) { A = saved.A || {}; seen = saved.seen || 0; } } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify({ A: A, seen: seen })); markSaved(); } catch (e) {} }
 
@@ -152,14 +179,14 @@
   function saveFiles() {
     return idb().then(function (d) { return new Promise(function (res) {
       var tx = d.transaction('files', 'readwrite');
-      tx.objectStore('files').put({ photos: files.photos, introVideo: files.introVideo, performVideo: files.performVideo }, 'state');
+      tx.objectStore('files').put({ photos: files.photos, introVideo: files.introVideo, testimonialVideo: files.testimonialVideo, performVideo: files.performVideo }, 'state');
       tx.oncomplete = function () { markSaved(); res(); }; tx.onerror = tx.onabort = function () { res(); };   // full storage: answers are still saved
     }); }).catch(function () {});
   }
   function loadFiles() {
     return idb().then(function (d) { return new Promise(function (res) {
       var g = d.transaction('files').objectStore('files').get('state');
-      g.onsuccess = function () { var v = g.result; if (v) { files.photos = v.photos || []; files.introVideo = v.introVideo || null; files.performVideo = v.performVideo || null; } res(); };
+      g.onsuccess = function () { var v = g.result; if (v) { files.photos = v.photos || []; files.introVideo = v.introVideo || null; files.testimonialVideo = v.testimonialVideo || null; files.performVideo = v.performVideo || null; } res(); };
       g.onerror = function () { res(); };
     }); }).catch(function () {});
   }
@@ -236,9 +263,10 @@
       '<header class="ph"><p class="count">Step ' + (step + 1) + ' of ' + PAGES.length + '</p><h2 id="pg-t">' + esc(p.title) + '</h2><p class="lede">' + esc(p.lede) + '</p></header>';
     p.qs.forEach(function (q) {
       var id = 'q-' + q.id;
+      if (q.t === 'note') { html += '<div class="q note" data-q="' + q.id + '"><h3>' + esc(q.q) + '</h3><p class="hint">' + esc(txt(q.hint)) + '</p></div>'; return; }
       html += '<div class="q" data-q="' + q.id + '"' + (visible(q) ? '' : ' hidden') + '>' +
         (q.t === 'check' ? '' : '<label class="ql" id="' + id + '-l" for="' + id + '">' + esc(q.q) + (required(q) || q.validate ? '' : ' <em>Optional</em>') + '</label>') +
-        (q.hint ? '<p class="hint" id="' + id + '-h">' + esc(q.hint) + '</p>' : '') +
+        (q.hint ? '<p class="hint" id="' + id + '-h">' + esc(txt(q.hint)) + '</p>' : '') +
         control(q) + '<p class="err" role="alert"></p></div>';
     });
     html += '<nav class="pn"><button type="button" class="ghost" id="back">Back</button><button type="button" class="go" id="next">' +
@@ -382,15 +410,15 @@
     swap('<section class="welcome">' +
       '<img class="logo" src="atdp-logo.png" alt="Artium Talent Programme" width="900" height="670">' +
       '<h1>Welcome</h1>' +
-      '<p class="big">This is your student profile. Everyone fills it in when they join, so your mentors can get to know you as a musician and a person before your first session.</p>' +
-      '<p>It goes into Artium’s student records, where only the Artium team can see it. We use it to plan sessions, performances and releases around you. Nothing appears on a website unless you say so in the last step.</p>' +
-      '<ul class="facts"><li><b>About 15 minutes</b>Nine short steps</li><li><b>Saved as you go</b>On this device, until you send it</li><li><b>Have ready</b>A photo, and a short video of you</li></ul>' +
+      '<p class="big">This is your ATDP student profile. Every student fills one in, whether you joined last week or years ago, so your mentors know you as a musician and as a person.</p>' +
+      '<p>Most of it stays in Artium’s student records, seen only by the Artium team, and shapes the sessions, performances and releases we plan around you. Your photos and videos are different: they’re how Artium presents you, and ATDP, on its website, social pages and promotions. You choose exactly what’s shown in the last step.</p>' +
+      '<ul class="facts"><li><b>About 20 minutes</b>Nine short steps</li><li><b>Saved as you go</b>On this device, until you send it</li><li><b>Have ready</b>A good photo, and a quiet spot to record two short videos</li></ul>' +
       '<div class="pn"><button type="button" class="go" id="start">' + (resume ? 'Carry on where you left off' : 'Start') + '</button>' +
       (resume ? '<button type="button" class="ghost" id="fresh">Start again</button>' : '') + '</div>' +
       (ENDPOINT ? '' : '<p class="warn">Preview: this form isn’t connected to Artium’s records yet, so it can’t be sent.</p>') +
       '</section>');
     $('#start').onclick = function () { go(resume ? Math.min(seen, PAGES.length) : 0); };
-    var fr = $('#fresh'); if (fr) fr.onclick = function () { A = {}; seen = 0; files = { photos: [], introVideo: null, performVideo: null }; save(); clearFiles(); intro(); };
+    var fr = $('#fresh'); if (fr) fr.onclick = function () { A = {}; seen = 0; files = { photos: [], introVideo: null, testimonialVideo: null, performVideo: null }; save(); clearFiles(); intro(); };
   }
 
   function shown(q) {
@@ -411,7 +439,7 @@
     var html = '<section class="page review"><header class="ph"><p class="count">Last step</p><h2>Check and send</h2><p class="lede">Have a quick look. You can change anything before you send it.</p></header>';
     PAGES.forEach(function (p, i) {
       html += '<div class="rv"><div class="rvh"><h3>' + esc(p.title) + '</h3><button type="button" class="ghost sm" data-edit="' + i + '">Change</button></div><dl>';
-      p.qs.forEach(function (q) { if (!visible(q)) return; var a = shown(q); html += '<dt>' + esc(q.t === 'check' ? 'Permission confirmed' : q.q) + '</dt><dd' + (a ? '' : ' class="none"') + '>' + esc(a || 'Not answered') + '</dd>'; });
+      p.qs.forEach(function (q) { if (!visible(q) || q.t === 'note') return; var a = shown(q); html += '<dt>' + esc(q.t === 'check' ? 'Permission confirmed' : q.q) + '</dt><dd' + (a ? '' : ' class="none"') + '>' + esc(a || 'Not answered') + '</dd>'; });
       html += '</dl></div>';
     });
     html += '<nav class="pn"><button type="button" class="ghost" id="back">Back</button><button type="button" class="go" id="send">Send my profile</button></nav></section>';
@@ -425,13 +453,13 @@
 
   function readable() {
     return PAGES.map(function (p) {
-      return { section: p.title, items: p.qs.filter(visible).filter(function (q) { return q.t !== 'photos' && q.t !== 'video'; })
+      return { section: p.title, items: p.qs.filter(visible).filter(function (q) { return q.t !== 'photos' && q.t !== 'video' && q.t !== 'note'; })
         .map(function (q) { return { q: q.t === 'check' ? 'Permission confirmed' : q.q, a: shown(q) }; }) };
     });
   }
   function answers() {
     var out = {};
-    PAGES.forEach(function (p) { p.qs.forEach(function (q) { if (q.t === 'photos' || q.t === 'video') return; out[q.id] = visible(q) ? (A[q.id] == null ? '' : A[q.id]) : ''; }); });
+    PAGES.forEach(function (p) { p.qs.forEach(function (q) { if (q.t === 'photos' || q.t === 'video' || q.t === 'note') return; out[q.id] = visible(q) ? (A[q.id] == null ? '' : A[q.id]) : ''; }); });
     out.age = ageOf(A.dob); out.minor = isMinor();
     return out;
   }
@@ -469,7 +497,7 @@
     if (!ENDPOINT) { alert('This preview isn’t connected yet. Once it is, this button sends the profile to Artium.'); return; }
     var btn = $('#send'); btn.disabled = true;
     var vids = [], folder;
-    var jobs = [['introVideo', 'Intro video'], ['performVideo', 'Performance video']].filter(function (j) { return files[j[0]]; });
+    var jobs = [['introVideo', 'Intro video'], ['testimonialVideo', 'ATDP video'], ['performVideo', 'Performance video']].filter(function (j) { return files[j[0]]; });
     var total = jobs.reduce(function (s, j) { return s + files[j[0]].size; }, 0), doneBytes = 0;
     sending('Getting ready', 0.02);
     post({ action: 'begin', name: A.name })
@@ -517,7 +545,7 @@
         step = PAGES.length + 1; seen = 0; drawRail(); document.body.classList.add('sent');
         swap('<section class="welcome thanks"><img class="logo" src="atdp-logo.png" alt="Artium Talent Programme" width="900" height="670">' +
           '<h1>Thank you' + (first ? ', ' + esc(first) : '') + '.</h1>' +
-          '<p class="big">Your profile is with the ATDP team. Your mentors will read it before your first session.</p>' +
+          '<p class="big">Your profile is with the ATDP team. Your mentors will read it before your next session.</p>' +
           '<p>If you gave an email, a copy of your answers is on its way. To change anything later, message the ATDP team on WhatsApp.</p></section>');
       })
       .catch(function (e) {
