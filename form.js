@@ -9,7 +9,7 @@
    imported into data.atdp.students later.
    ===================================================================== */
 (function () {
-  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxrxICjGhFcQBiL-k3H75_y7As7jWISuXEIekKQ4d603zstPfRQWW9Pgd0bHWImrrUX/exec';            // paste the Apps Script Web app URL here (see tools/atdp-form-backend.gs)
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbzWjzGFjFlGLhFH36BzrtuE_EhynQLSY0BMwaITveYzetdEOApJnyRl76L3rbh1ti4/exec';            // paste the Apps Script Web app URL here (see tools/atdp-form-backend.gs)
   var STORE = 'atdp-join-v1';   // answers are kept on this device until sent
   var CHUNK = 4 * 1024 * 1024;  // video upload piece size (a multiple of 256 KB)
   var MAX_VIDEO = 700 * 1024 * 1024;
