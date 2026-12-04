@@ -344,14 +344,14 @@
     z.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) fn(e.dataTransfer.files); });
   }
 
-  function showErr(el, m) { el.classList.add('bad'); $('.err', el).textContent = m; }
-  function clearErr(el) { el.classList.remove('bad'); $('.err', el).textContent = ''; }
+  function showErr(el, m) { el.classList.add('bad'); var e = $('.err', el); if (e) e.textContent = m; }
+  function clearErr(el) { el.classList.remove('bad'); var e = $('.err', el); if (e) e.textContent = ''; }
 
   function check(p) {
     var first = null;
     p.qs.forEach(function (q) {
       var el = $('[data-q="' + q.id + '"]', stage);
-      if (!el || el.hidden) return;
+      if (!el || el.hidden || q.t === 'note') return;   // notes have nothing to answer or check
       var m = '';
       if (required(q) && empty(q)) m = q.t === 'check' ? 'Please tick this to continue.' : q.t === 'photos' ? 'Please add at least one photo.' : 'Please answer this.';
       else if (q.t === 'email' && A[q.id] && !/^\S+@\S+\.\S+$/.test(A[q.id])) m = 'This doesn’t look like an email address.';
